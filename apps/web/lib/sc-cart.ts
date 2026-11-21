@@ -365,6 +365,8 @@ export interface QuoteMethodEntry {
   rate_date: string | null
   rate_source: string | null
   error: string | null
+  /** Skylink in a test mode: what she pays is not a real sale. */
+  test?: boolean
 }
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' && value ? value : null)
@@ -381,6 +383,7 @@ function quoteEntry(raw: any): QuoteMethodEntry | null {
     rate_date: textOrNull(raw.rate_date),
     rate_source: textOrNull(raw.rate_source),
     error: textOrNull(raw.error),
+    ...(raw.test === true ? { test: true } : {}),
   }
 }
 
@@ -585,4 +588,9 @@ export function sortPurchasesPendingFirst<T extends { status?: unknown }>(purcha
 /** A purchase_uuid as it can appear in a URL (uuid4().hex, or a hyphenated uuid). */
 export function isPlausiblePurchaseUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-fA-F-]{8,64}$/.test(value)
+}
+
+/** The `token_ws` Skylink Pay adds to its return URL (same pattern the API accepts). */
+export function isPlausibleSkylinkToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:-]{8,200}$/.test(value)
 }

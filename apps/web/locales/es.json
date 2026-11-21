@@ -6743,7 +6743,8 @@
       "pago_movil": "Pago Móvil",
       "transferencia": "Transferencia bancaria",
       "zelle": "Zelle",
-      "binance": "Binance"
+      "binance": "Binance",
+      "skylink": "Pago Móvil (Skylink)"
     },
     "status": {
       "active": "Activo",
@@ -8488,7 +8489,10 @@
       "paypal_link": "¿Prefieres PayPal? Paga este producto con PayPal",
       "paypal_each": "Puedes pagar cada producto con PayPal:",
       "paypal_button": "Pagar con PayPal",
-      "paypal_aria": "Pagar con PayPal: {{name}}"
+      "paypal_aria": "Pagar con PayPal: {{name}}",
+      "skylink_description": "Pagas en la página segura de Skylink Pay con Pago Móvil o débito inmediato. Tu acceso llega solo, al instante.",
+      "list_skylink": "Pago Móvil (Skylink)",
+      "test_notice": "Modo de prueba: este pago no es una compra real."
     },
     "guest": {
       "text": "Para pagar, entra a tu cuenta o créala (así el curso queda guardado en tu cuenta).",
@@ -8507,7 +8511,10 @@
       "view_order": "Ver pedido {{code}}",
       "error_generic": "No pudimos crear tu pedido. Intenta de nuevo en un momento.",
       "session_expired": "Tu sesión expiró. Entra de nuevo para confirmar tu pedido.",
-      "login_again": "Entrar"
+      "login_again": "Entrar",
+      "hint_skylink": "Te llevamos a la página segura de Skylink Pay para pagar.",
+      "button_skylink": "Pagar con Skylink (Pago Móvil)",
+      "redirecting_skylink": "Abriendo Skylink Pay…"
     },
     "purchase": {
       "title": "Pedido {{code}}",
@@ -8582,7 +8589,16 @@
       "session_expired": "Tu sesión expiró. Entra de nuevo para cancelar el pedido.",
       "contact_whatsapp": "Escríbenos por WhatsApp",
       "new_order_full": "No cupieron todos los productos en tu carrito: puedes pagar hasta 20 productos por pedido.",
-      "field_pay_email": "Correo de Binance Pay"
+      "field_pay_email": "Correo de Binance Pay",
+      "skylink_title": "Paga en Skylink Pay",
+      "skylink_pay": "Pagar con Skylink (Pago Móvil)",
+      "skylink_waiting": "Si ya pagaste, espera unos segundos: esta página se actualiza sola en cuanto Skylink confirme el pago.",
+      "skylink_link_gone": "El enlace de pago ya no está activo. Si pagaste, esta página se actualiza sola en cuanto Skylink confirme el pago. Si no pagaste, haz un pedido nuevo desde el carrito.",
+      "skylink_amount": "Monto a pagar",
+      "skylink_paid_with": "Pagado con Pago Móvil vía Skylink",
+      "skylink_reference": "Referencia {{reference}}",
+      "skylink_test": "Pedido de prueba: Skylink está en modo de prueba.",
+      "skylink_expired_description": "Si pagaste en Skylink, tu pago se confirma solo en unos minutos y te avisamos por correo. Si no pagaste, puedes hacer un pedido nuevo."
     },
     "course": {
       "pending_title": "Tu pedido {{code}} está por confirmar",
@@ -8596,6 +8612,17 @@
       "more_products_one": "y {{count}} más",
       "more_products_other": "y {{count}} más",
       "pay_before": "Paga antes del {{date}}"
+    },
+    "result": {
+      "title": "Confirmando tu pago…",
+      "description": "Estamos consultando a Skylink Pay. Esto toma unos segundos.",
+      "not_found_title": "No encontramos este pago",
+      "not_found_description": "Si pagaste, revisa tus pedidos en Mis compras o escríbenos por WhatsApp.",
+      "error_title": "No pudimos consultar tu pago",
+      "retry": "Volver a intentar",
+      "login_title": "Entra a tu cuenta para ver tu pago",
+      "login": "Entrar",
+      "my_purchases": "Mis compras"
     }
   },
   "sc_summary": {

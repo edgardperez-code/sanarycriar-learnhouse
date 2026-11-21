@@ -301,6 +301,28 @@ export default function CartPage({ orgslug, orgId }: CartPageProps) {
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const [redirecting, setRedirecting] = useState(false)
+  const [redirectingTo, setRedirectingTo] = useState<'order' | 'skylink'>('order')
+  // The order just sent to Skylink: back from its page with the browser's
+  // back button (a page restored from the cache), open that order instead of
+  // leaving this page stuck on "Abriendo Skylink Pay…".
+  const skylinkOrderRef = useRef<string | null>(null)
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      const uuid = skylinkOrderRef.current
+      if (uuid) {
+        skylinkOrderRef.current = null
+        router.replace(getUriWithOrg(orgslug, `/store/purchases/${uuid}`))
+        return
+      }
+      setRedirecting(false)
+      setRedirectingTo('order')
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [router, orgslug])
   const [checkoutError, setCheckoutError] = useState<CheckoutError | null>(null)
   // After a failed confirmation: when the quote then on screen was fetched.
   // The button waits for a newer one (dataUpdatedAt of a later fetch).
@@ -447,7 +469,15 @@ export default function CartPage({ orgslug, orgId }: CartPageProps) {
       if (purchase) {
         setRedirecting(true)
         queryClient.setQueryData(cartKeys.purchase(orgId, purchase.purchase_uuid), purchase)
-        router.push(getUriWithOrg(orgslug, `/store/purchases/${purchase.purchase_uuid}`))
+        // Skylink: she pays at its page now and comes back to /store/pago/resultado.
+        const skylinkUrl = purchase.skylink?.payment_url
+        if (method === 'skylink' && skylinkUrl && /^https?:\/\//i.test(skylinkUrl)) {
+          setRedirectingTo('skylink')
+          skylinkOrderRef.current = purchase.purchase_uuid
+          window.location.assign(skylinkUrl)
+        } else {
+          router.push(getUriWithOrg(orgslug, `/store/purchases/${purchase.purchase_uuid}`))
+        }
         cart.removeMany(sent)
         // Course pages now show "pedido por confirmar"; "Mis compras" lists it.
         queryClient.invalidateQueries({ queryKey: ['payments', orgId] })
@@ -511,7 +541,9 @@ export default function CartPage({ orgslug, orgId }: CartPageProps) {
       return (
         <div role="status" className="flex flex-col items-center justify-center py-20 text-center">
           <Loader2 size={28} className="animate-spin text-[#6559CA]" aria-hidden="true" />
-          <p className="mt-3 text-sm font-medium text-[#41375B]">{ct('confirm.redirecting')}</p>
+          <p className="mt-3 text-sm font-medium text-[#41375B]">
+            {redirectingTo === 'skylink' ? ct('confirm.redirecting_skylink') : ct('confirm.redirecting')}
+          </p>
         </div>
       )
     }
@@ -712,9 +744,18 @@ export default function CartPage({ orgslug, orgId }: CartPageProps) {
                     ) : (
                       <Wallet size={17} aria-hidden="true" />
                     )}
-                    {submitting ? ct('confirm.sending') : ct('confirm.button')}
+                    {submitting
+                      ? ct('confirm.sending')
+                      : selectedMethod === 'skylink'
+                        ? ct('confirm.button_skylink')
+                        : ct('confirm.button')}
                   </button>
                   <p className="text-xs text-center text-[#6D6485]">{confirmHint(selectedMethod, ct)}</p>
+                  {selected?.test && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-900">
+                      {ct('method.test_notice')}
+                    </p>
+                  )}
                   {visibleError && (
                     <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2 space-y-1">
                       <p>{visibleError.message}</p>

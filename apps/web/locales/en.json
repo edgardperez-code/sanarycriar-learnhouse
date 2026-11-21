@@ -6743,7 +6743,8 @@
       "pago_movil": "Pago Móvil",
       "transferencia": "Bank transfer",
       "zelle": "Zelle",
-      "binance": "Binance"
+      "binance": "Binance",
+      "skylink": "Pago Móvil (Skylink)"
     },
     "status": {
       "active": "Active",
@@ -8488,7 +8489,10 @@
       "paypal_link": "Prefer PayPal? Pay for this product with PayPal",
       "paypal_each": "You can pay for each product with PayPal:",
       "paypal_button": "Pay with PayPal",
-      "paypal_aria": "Pay with PayPal: {{name}}"
+      "paypal_aria": "Pay with PayPal: {{name}}",
+      "skylink_description": "You pay on Skylink Pay's secure page with Pago Móvil or immediate debit. Your access arrives on its own, right away.",
+      "list_skylink": "Pago Móvil (Skylink)",
+      "test_notice": "Test mode: this payment is not a real purchase."
     },
     "guest": {
       "text": "To pay, sign in or create your account (so the course is saved in your account).",
@@ -8507,7 +8511,10 @@
       "view_order": "View order {{code}}",
       "error_generic": "We couldn't create your order. Please try again in a moment.",
       "session_expired": "Your session expired. Sign in again to confirm your order.",
-      "login_again": "Sign in"
+      "login_again": "Sign in",
+      "hint_skylink": "We take you to Skylink Pay's secure page to pay.",
+      "button_skylink": "Pay with Skylink (Pago Móvil)",
+      "redirecting_skylink": "Opening Skylink Pay…"
     },
     "purchase": {
       "title": "Order {{code}}",
@@ -8582,7 +8589,16 @@
       "session_expired": "Your session expired. Sign in again to cancel the order.",
       "contact_whatsapp": "Write to us on WhatsApp",
       "new_order_full": "Not all products fit in your cart: you can pay for up to 20 products per order.",
-      "field_pay_email": "Binance Pay email"
+      "field_pay_email": "Binance Pay email",
+      "skylink_title": "Pay on Skylink Pay",
+      "skylink_pay": "Pay with Skylink (Pago Móvil)",
+      "skylink_waiting": "If you already paid, wait a few seconds: this page updates on its own as soon as Skylink confirms the payment.",
+      "skylink_link_gone": "The payment link is no longer active. If you paid, this page updates on its own as soon as Skylink confirms it. If you didn't, place a new order from the cart.",
+      "skylink_amount": "Amount to pay",
+      "skylink_paid_with": "Paid with Pago Móvil through Skylink",
+      "skylink_reference": "Reference {{reference}}",
+      "skylink_test": "Test order: Skylink is in test mode.",
+      "skylink_expired_description": "If you paid on Skylink, your payment is confirmed on its own within a few minutes and we email you. If you did not pay, you can place a new order."
     },
     "course": {
       "pending_title": "Your order {{code}} is awaiting confirmation",
@@ -8596,6 +8612,17 @@
       "more_products_one": "and {{count}} more",
       "more_products_other": "and {{count}} more",
       "pay_before": "Pay before {{date}}"
+    },
+    "result": {
+      "title": "Confirming your payment…",
+      "description": "We're checking with Skylink Pay. This takes a few seconds.",
+      "not_found_title": "We couldn't find this payment",
+      "not_found_description": "If you paid, check your orders in My purchases or write to us on WhatsApp.",
+      "error_title": "We couldn't check your payment",
+      "retry": "Try again",
+      "login_title": "Sign in to see your payment",
+      "login": "Sign in",
+      "my_purchases": "My purchases"
     }
   },
   "sc_summary": {

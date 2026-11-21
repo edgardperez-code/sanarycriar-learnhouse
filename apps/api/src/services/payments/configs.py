@@ -224,6 +224,12 @@ async def checkout_providers(db_session: AsyncSession, org_id: int) -> list[dict
     configs = (await db_session.execute(
         select(PaymentsConfig).where(PaymentsConfig.org_id == org_id).order_by(PaymentsConfig.id)
     )).scalars().all()
+    from src.services.payments.manual_methods import SKYLINK
+    from src.services.payments.skylink_purchases import offered_to
+
+    # Skylink in a real-money test is for admins only: not listed to the public.
+    skylink_on = offered_to(False)
+    cart_listed = False
     result = []
     for cfg in configs:
         provider = get_provider(cfg.provider)
@@ -234,6 +240,10 @@ async def checkout_providers(db_session: AsyncSession, org_id: int) -> list[dict
             # transferencia, Zelle, Binance) is on and complete; the row's own
             # columns are Pago Móvil's only.
             methods = ready_methods(cfg)
+            if skylink_on:
+                # Pago Móvil through Skylink Pay is paid from the cart too.
+                methods = [SKYLINK, *methods]
+                cart_listed = True
         else:
             methods = list(provider.methods) if cfg.active and cfg.enabled else []
         if not methods:
@@ -248,5 +258,17 @@ async def checkout_providers(db_session: AsyncSession, org_id: int) -> list[dict
             "client_id": settings.get("client_id"),
             "methods": methods,
             "currencies": sorted(provider.supported_currencies),
+        })
+    manual = get_provider(MANUAL_PROVIDER)
+    if skylink_on and not cart_listed and manual is not None:
+        # No manual method configured at all: the cart still sells through Skylink.
+        result.append({
+            "provider": manual.id,
+            "label": manual.label,
+            "environment": "live",
+            "test_mode": False,
+            "client_id": None,
+            "methods": [SKYLINK],
+            "currencies": sorted(manual.supported_currencies),
         })
     return result

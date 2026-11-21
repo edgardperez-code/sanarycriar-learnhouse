@@ -119,6 +119,56 @@ async def api_provider_webhook(
     return await checkout_service.handle_provider_webhook(db_session, request, org_id, provider)
 
 
+# ------------------------------------------------------------ Skylink Pay
+# Sanar y Criar: Pago Móvil verified by Skylink (services/payments/skylink*.py).
+# The notifications URL of the Skylink panel is .../payments/skylink/aviso.
+
+
+@router.post("/skylink/aviso", summary="Skylink Pay notice (webhook)")
+async def api_skylink_notice(request: Request, db_session: AsyncSession = Depends(get_db_session)):
+    from fastapi.responses import JSONResponse
+
+    from src.services.payments import skylink_purchases
+    from src.services.security.rate_limiting import get_client_ip
+
+    _check_rate(f"sc_pay_skylink_notice:{get_client_ip(request)}", 120, 60)
+    status, body = await skylink_purchases.handle_notice(db_session, request)
+    return JSONResponse(body, status_code=status)
+
+
+@router.api_route("/skylink/simulador/{token}", methods=["GET", "POST"], include_in_schema=False)
+async def api_skylink_simulator(request: Request, token: str):
+    """The fake Skylink page (SKYLINK_MODO=simulador only)."""
+    from urllib.parse import parse_qs, quote
+
+    from fastapi.responses import HTMLResponse, RedirectResponse
+
+    from src.services.payments import skylink
+    from src.services.payments.common import platform_base_url
+
+    if not skylink.simulator_active():
+        raise HTTPException(status_code=404, detail="No encontrado")
+    back = f"{platform_base_url(request)}/store/pago/resultado?token_ws={quote(token, safe='')}"
+    if request.method == "POST":
+        form = parse_qs((await request.body())[:4000].decode("utf-8", "replace"))
+
+        def field(name: str) -> str:
+            return (form.get(name) or [""])[0]
+
+        ok, error = skylink.resolve_simulated(token, field("decision"), {
+            "metodo": "mobile_payment",
+            "banco": field("banco")[:40] or None,
+            "referencia": "".join(c for c in field("referencia") if c.isdigit())[:12] or None,
+        })
+        if not ok:
+            raise HTTPException(status_code=409, detail=error or "No se pudo")
+        return RedirectResponse(back, status_code=303)
+    page = skylink.simulator_page(token, back)
+    if page is None:
+        raise HTTPException(status_code=404, detail="Cobro inexistente")
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+
 # ------------------------------------------------------------ configuration
 
 
@@ -692,6 +742,24 @@ async def api_list_purchases(
     return await purchases_service.list_purchases(
         db_session, request, org_id, status=status, q=q, limit=limit, offset=offset
     )
+
+
+@router.get("/{org_id}/purchases/skylink/{token}", summary="The purchase of a Skylink return (buyer)")
+async def api_skylink_return(
+    request: Request,
+    org_id: int,
+    token: str,
+    user=Depends(get_authenticated_non_api_token_user),
+    _enabled=Depends(require_payments_enabled),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    from fastapi.responses import JSONResponse
+
+    from src.services.payments import skylink_purchases
+
+    _check_rate(f"sc_pay_skylink_return:{user.id}", 30, 60)
+    body = await skylink_purchases.resolve_return(db_session, request, org_id, token, user)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{org_id}/purchases/{purchase_uuid}", summary="One purchase (buyer or admin)")

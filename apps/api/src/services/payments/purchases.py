@@ -73,7 +73,8 @@ from src.services.payments.fulfillment import (
     revoke_order,
 )
 from src.services.payments import manual_methods as mm
-from src.services.payments.fx import FxQuote, FxUnavailable, current_rate, recent_bcv_rate, to_ves
+from src.services.payments import skylink, skylink_purchases
+from src.services.payments.fx import FxQuote, FxUnavailable, caracas_today, current_rate, recent_bcv_rate, to_ves
 from src.services.payments.providers.base import PaymentResult
 from src.services.payments.providers.manual import (
     PROVIDER_ID,
@@ -137,6 +138,9 @@ ERRORS: dict[str, tuple[int, str]] = {
         500, "El pago quedó registrado, pero no pudimos dar acceso a todo. Vuelve a marcarlo como pagado.",
     ),
     "BUSY": (503, "No pudimos crear el pedido. Intenta de nuevo en unos segundos."),
+    "SKYLINK_AUTOMATIC": (
+        409, "Skylink confirma o cierra este pedido por su cuenta: no hace falta rechazarlo.",
+    ),
 }
 
 
@@ -351,7 +355,7 @@ def manual_ready(cfg: Optional[PaymentsConfig]) -> bool:
 
 def method_of(purchase: PaymentsPurchase) -> str:
     """The purchase's method (every purchase before Zelle & co. is Pago Móvil)."""
-    return purchase.method if purchase.method in mm.METHODS else mm.PAGO_MOVIL
+    return purchase.method if purchase.method in mm.PURCHASE_METHODS else mm.PAGO_MOVIL
 
 
 def pay_amount(purchase: PaymentsPurchase):
@@ -849,6 +853,10 @@ async def cart_quote(db_session: AsyncSession, request: Optional[Request], org_i
 
     paypal_cfg = await get_active_config(db_session, org_id, "paypal")
     pago_movil, methods = await _methods_quote(db_session, await manual_config(db_session, org_id), total)
+    # Sanar y Criar: Pago Móvil verified by Skylink Pay, first when it is on.
+    skylink_entry = await skylink_purchases.quote_entry(total, is_admin)
+    if skylink_entry is not None:
+        methods.insert(0, skylink_entry)
     return {
         "items": items,
         "count": count,
@@ -876,10 +884,16 @@ async def cart_checkout(db_session: AsyncSession, request: Optional[Request], or
     _require_user(user)
     await get_org_or_404(db_session, org_id)
     method = (body.method or "").strip().lower()
-    if (body.provider or "").strip().lower() != PROVIDER_ID or method not in mm.METHODS:
+    provider = (body.provider or "").strip().lower()
+    by_skylink = provider == skylink_purchases.PROVIDER and method == mm.SKYLINK
+    if not by_skylink and (provider != PROVIDER_ID or method not in mm.METHODS):
         raise purchase_error("METHOD_UNAVAILABLE")
     cfg = await manual_config(db_session, org_id)
-    if not mm.method_ready(cfg, method):
+    is_admin = await _is_org_admin(db_session, user, org_id)
+    if by_skylink:
+        if not skylink_purchases.offered_to(is_admin):
+            raise purchase_error("METHOD_UNAVAILABLE", message=skylink_purchases.UNAVAILABLE_MESSAGE)
+    elif not mm.method_ready(cfg, method):
         raise purchase_error("METHOD_UNAVAILABLE", message=mm.unavailable_message(method))
     uuids = dedupe(body.offer_uuids)
     if not uuids:
@@ -902,11 +916,19 @@ async def cart_checkout(db_session: AsyncSession, request: Optional[Request], or
     # rollback (retrying a code collision) could have expired.
     lines = [_Line(offers[u].id, u, offers[u].name, Decimal(str(offers[u].amount))) for u in uuids]
     settings = settings_of(cfg)
-    details = mm.payment_details(cfg, method)
-    is_admin = await _is_org_admin(db_session, user, org_id)
+    details = {} if by_skylink else mm.payment_details(cfg, method)
+    skylink_plan: Optional[dict] = None
 
     async with _capture_lock(f"cart:{user.id}"):
         await expire_due_purchases(db_session, org_id)
+        if by_skylink:
+            # A double click reuses the charge; a dead link is consulted (and
+            # closed) so it neither hides a payment nor blocks its products.
+            reuse = await skylink_purchases.reusable_purchase(db_session, org_id, user.id,
+                                                              [line.offer_id for line in lines])
+            if reuse is not None:
+                return await _payload(db_session, request, reuse, admin=False)
+            await skylink_purchases.close_dead_links(db_session, request, org_id, user.id)
         owned_ids = await _owned_offer_ids(db_session, user, [offers[u] for u in uuids], courses,
                                            enrollments_only=is_admin)
         owned = [line.offer_uuid for line in lines if line.offer_id in owned_ids]
@@ -929,14 +951,26 @@ async def cart_checkout(db_session: AsyncSession, request: Optional[Request], or
 
         # Only the methods paid in bolívares need the rate.
         fx: Optional[FxQuote] = None
-        if method in mm.VES_METHODS:
+        if by_skylink:
+            # Skylink's own BCV rate: the bolívares are frozen with it.
+            rate = await skylink.bcv_rate()
+            if rate is None:
+                raise purchase_error("FX_UNAVAILABLE")
+            fx = FxQuote(rate=Decimal(str(rate)), source="skylink", rate_date=caracas_today(),
+                         fetched_at=utcnow(), stale=False)
+            skylink_plan = skylink_purchases.plan(sum((line.amount for line in lines), Decimal("0")), rate)
+        elif method in mm.VES_METHODS:
             try:
                 fx = await current_rate(db_session, cfg)
             except FxUnavailable:
                 raise purchase_error("FX_UNAVAILABLE")
 
-        purchase_id = await _create_purchase(db_session, org_id, user.id, lines, settings, method, details, fx)
+        purchase_id = await _create_purchase(db_session, org_id, user.id, lines, settings, method, details, fx,
+                                             skylink_plan=skylink_plan)
 
+    if by_skylink:
+        # No "how to pay" emails: she pays right now at Skylink's page.
+        return await skylink_purchases.open_charge(db_session, request, purchase_id)
     purchase = await db_session.get(PaymentsPurchase, purchase_id)
     logger.info("Purchase %s created by user %s (%s, %s items, US$ %s)", purchase.code, user.id, method,
                 len(lines), purchase.amount)
@@ -947,11 +981,13 @@ async def cart_checkout(db_session: AsyncSession, request: Optional[Request], or
 
 
 async def _create_purchase(db_session: AsyncSession, org_id: int, user_id: int, lines: list[_Line],
-                           settings: dict, method: str, details: dict, fx: Optional[FxQuote]) -> int:
+                           settings: dict, method: str, details: dict, fx: Optional[FxQuote], *,
+                           skylink_plan: Optional[dict] = None) -> int:
     """Purchase, enrollments, child orders and items in one transaction."""
     for attempt in range(CREATE_ATTEMPTS):
         try:
-            return await _insert_purchase(db_session, org_id, user_id, lines, settings, method, details, fx)
+            return await _insert_purchase(db_session, org_id, user_id, lines, settings, method, details, fx,
+                                          skylink_plan=skylink_plan)
         except IntegrityError:
             await db_session.rollback()
             # uq_sc_pay_order_manual_pending: a concurrent purchase (another
@@ -976,7 +1012,8 @@ async def _new_unique_code(db_session: AsyncSession) -> str:
 
 
 async def _insert_purchase(db_session: AsyncSession, org_id: int, user_id: int, lines: list[_Line],
-                           settings: dict, method: str, details: dict, fx: Optional[FxQuote]) -> int:
+                           settings: dict, method: str, details: dict, fx: Optional[FxQuote], *,
+                           skylink_plan: Optional[dict] = None) -> int:
     now = utcnow()
     code = await _new_unique_code(db_session)
     purchase_uuid = uuid4().hex
@@ -985,12 +1022,31 @@ async def _insert_purchase(db_session: AsyncSession, org_id: int, user_id: int, 
     raw: dict = {"emails": {}}
     if fx is not None and fx.stale:
         raw["fx_stale"] = True
+    expires_at = now + timedelta(hours=hours)
+    amount_ves = to_ves(amount, fx.rate) if fx else None
+    provider = PROVIDER_ID
+    environment = "live"
+    if skylink_plan is not None:
+        # Frozen here, compared exactly when Skylink says it was paid.
+        provider = skylink_purchases.PROVIDER
+        amount_ves = skylink_plan["amount_ves"]
+        expires_at = now + skylink_plan["expires_in"]
+        raw["skylink"] = {
+            "amount_cents": skylink_plan["amount_cents"],
+            "rate": skylink_plan["rate"],
+            "test": skylink_plan["test"],
+            "environment": skylink_plan["environment"],
+            "minutes": skylink_plan["minutes"],
+        }
+        if skylink_plan["test"]:
+            # The sales figures skip test orders (stats.py, like a PayPal sandbox).
+            environment = "sandbox"
     purchase = PaymentsPurchase(
         purchase_uuid=purchase_uuid,
         code=code,
         org_id=org_id,
         user_id=user_id,
-        provider=PROVIDER_ID,
+        provider=provider,
         method=method,
         status="pending",
         currency="USD",
@@ -999,8 +1055,8 @@ async def _insert_purchase(db_session: AsyncSession, org_id: int, user_id: int, 
         fx_rate=fx.rate if fx else None,
         fx_source=fx.source if fx else None,
         fx_date=fx.rate_date if fx else None,
-        amount_ves=to_ves(amount, fx.rate) if fx else None,
-        expires_at=now + timedelta(hours=hours),
+        amount_ves=amount_ves,
+        expires_at=expires_at,
         payment_details=details,
         raw=raw,
     )
@@ -1039,7 +1095,7 @@ async def _insert_purchase(db_session: AsyncSession, org_id: int, user_id: int, 
             currency="USD",
             fx_rate=fx.rate if fx else None,
             redirect_uri="",
-            raw={"environment": "live", "purchase_code": code, "purchase_uuid": purchase_uuid},
+            raw={"environment": environment, "purchase_code": code, "purchase_uuid": purchase_uuid},
         )
         db_session.add(order)
         await db_session.flush()
@@ -1150,7 +1206,12 @@ async def serialize_purchases(db_session: AsyncSession, request: Optional[Reques
         buyer = users.get(purchase.user_id)
         method = method_of(purchase)
         payment = number = url = None
-        if purchase.status in ("pending", "expired"):
+        if method == mm.SKYLINK:
+            # Paid at Skylink's own page: no details to copy, no receipt. A
+            # closed one still gets the number, so she can ask what happened.
+            if purchase.status in ("expired", "rejected", "voided", "cancelled"):
+                number = settings_of(cfg).get("whatsapp") or None
+        elif purchase.status in ("pending", "expired"):
             details = mm.buyer_payment_details(cfg, method, purchase.payment_details)
             payment = {k: details.get(k) or "" for k in mm.PAYMENT_KEYS[method]}
             number = details.get("whatsapp") or None
@@ -1189,6 +1250,12 @@ async def serialize_purchases(db_session: AsyncSession, request: Optional[Reques
             "reject_reason": purchase.reject_reason,
             "can_cancel": purchase.status == "pending",
         }
+        if method == mm.SKYLINK:
+            from src.services.payments.skylink_purchases import skylink_view
+
+            body["skylink"] = skylink_view(purchase)
+            # The money may already be at Skylink: she never cancels it herself.
+            body["can_cancel"] = False
         if admin:
             confirmer = users.get(purchase.confirmed_by_user_id) if purchase.confirmed_by_user_id else None
             body.update({
@@ -1333,6 +1400,10 @@ async def get_purchase(db_session: AsyncSession, request: Optional[Request], org
     await expire_due_purchases(db_session, org_id)
     purchase = await _purchase_or_404(db_session, org_id, purchase_uuid)
     is_owner = purchase.user_id == user.id
+    if skylink_purchases.needs_consulting(purchase) and (is_owner or await _is_org_admin(db_session, user, org_id)):
+        # Waiting for Skylink: ask it before answering (throttled per purchase).
+        await skylink_purchases.refresh_purchase(db_session, request, purchase.id)
+        purchase = await _purchase_or_404(db_session, org_id, purchase_uuid)
     if await _is_org_admin(db_session, user, org_id):
         try:
             await enforce_org_mfa(user.id, org_id, db_session)
@@ -1384,6 +1455,9 @@ async def cancel_purchase(db_session: AsyncSession, request: Optional[Request], 
     purchase = await _purchase_or_404(db_session, org_id, purchase_uuid)
     if purchase.user_id != user.id:
         raise purchase_error("NOT_FOUND")
+    if purchase.method == mm.SKYLINK:
+        # The money may already be on its way at Skylink: it closes itself.
+        raise purchase_error("NOT_PENDING", status=purchase.status)
     purchase_id = purchase.id
     async with _capture_lock(f"purchase:{purchase_id}"):
         purchase = await _locked_purchase(db_session, purchase_id)
@@ -1525,7 +1599,7 @@ async def _cancel_duplicate_purchases(db_session: AsyncSession, org_id: int, pur
 
 
 async def _fulfill_children(db_session: AsyncSession, request: Optional[Request], purchase_id: int, code: str,
-                            reference: str, admin_id: int) -> int:
+                            reference: str, admin_id: Any) -> int:
     """fulfill_order for every child (idempotent). Returns how many failed."""
     children = [(o.id, capture_lock_id(o), Decimal(str(o.amount)), o.order_uuid)
                 for o in await _child_orders(db_session, purchase_id)]
@@ -1558,6 +1632,10 @@ async def reject_purchase(db_session: AsyncSession, request: Optional[Request], 
     reason = _clean_reason(body.reason)
     notify = body.notify is not False
     purchase = await _purchase_or_404(db_session, org_id, purchase_uuid)
+    if purchase.method == mm.SKYLINK and purchase.status != "paid":
+        # Skylink closes these itself: rejecting one would stop consulting a
+        # charge whose money may already be on its way.
+        raise purchase_error("SKYLINK_AUTOMATIC")
     purchase_id = purchase.id
     async with _capture_lock(f"purchase:{purchase_id}"):
         purchase = await _locked_purchase(db_session, purchase_id)

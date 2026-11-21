@@ -46,6 +46,11 @@ PAGO_MOVIL = "pago_movil"
 TRANSFERENCIA = "transferencia"
 ZELLE = "zelle"
 BINANCE = "binance"
+# Sanar y Criar: Pago Móvil through Skylink Pay. Not a manual method (no
+# settings card, never confirmed by hand: skylink_purchases.py), but its
+# purchases share the cart's tables, so their labels and currency live here.
+SKYLINK = "skylink"
+PURCHASE_METHODS = (PAGO_MOVIL, TRANSFERENCIA, ZELLE, BINANCE, SKYLINK)
 
 # Display order (cart, settings, quote).
 METHODS = (PAGO_MOVIL, TRANSFERENCIA, ZELLE, BINANCE)
@@ -57,10 +62,11 @@ LABELS = {
     TRANSFERENCIA: "Transferencia bancaria",
     ZELLE: "Zelle",
     BINANCE: "Binance",
+    SKYLINK: "Pago Móvil (Skylink)",
 }
 
 # What the buyer pays in: bolívares at the rate, dollars, or USDT at par.
-CURRENCY = {PAGO_MOVIL: "VES", TRANSFERENCIA: "VES", ZELLE: "USD", BINANCE: "USDT"}
+CURRENCY = {PAGO_MOVIL: "VES", TRANSFERENCIA: "VES", ZELLE: "USD", BINANCE: "USDT", SKYLINK: "VES"}
 VES_METHODS = (PAGO_MOVIL, TRANSFERENCIA)
 
 # Purchases whose references come from the same statement: a reference
@@ -70,6 +76,7 @@ REFERENCE_CHANNELS = {
     TRANSFERENCIA: VES_METHODS,
     ZELLE: (ZELLE,),
     BINANCE: (BINANCE,),
+    SKYLINK: (SKYLINK,),
 }
 REFERENCE_MAX_LENGTH = 30
 # A USDT transaction hash (TxID) is 64-66 characters.

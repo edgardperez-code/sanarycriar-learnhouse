@@ -60,6 +60,9 @@ import { payAmountText, payEquivalent, payStepTitle, purchasePay, type PurchaseP
 import { CartApiError, apiMessage, type Purchase, type PurchasePayment, type PurchaseResource } from './types'
 
 const POLL_MS = 20_000
+// Skylink confirms in seconds: ask more often while it is pending (the API
+// asks Skylink at most once every few seconds per order).
+const SKYLINK_POLL_MS = 4_000
 
 const PRIMARY_BTN =
   'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors bg-[#190933] hover:bg-[#41375B] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7D75E2] focus-visible:ring-offset-2'
@@ -611,7 +614,8 @@ export default function PurchasePage({
     },
     // Poll while it waits for the confirmation; react-query pauses the
     // interval while the tab is hidden.
-    refetchInterval: (q) => (q.state.data?.status === 'pending' ? POLL_MS : false),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'pending' ? (q.state.data?.method === 'skylink' ? SKYLINK_POLL_MS : POLL_MS) : false,
     refetchIntervalInBackground: false,
   })
   const purchase = query.data
@@ -779,6 +783,39 @@ export default function PurchasePage({
     </a>
   ) : null
 
+  const skylink = pay.method === 'skylink' ? purchase.skylink ?? null : null
+  const skylinkUrl = skylink?.payment_url && /^https?:\/\//i.test(skylink.payment_url) ? skylink.payment_url : null
+  const testNotice = skylink?.test ? (
+    <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+      {ct('purchase.skylink_test')}
+    </p>
+  ) : null
+
+  // Skylink: she pays at its page; this one only waits for its confirmation.
+  const renderSkylinkPending = () => (
+    <Panel
+      tone="neutral"
+      icon={<MethodIcon method="skylink" size={22} className="text-[#6559CA]" />}
+      title={ct('purchase.skylink_title')}
+      titleRef={statusTitleRef}
+    >
+      <p className="text-sm text-[#41375B]">
+        {ct('purchase.skylink_amount')}{' '}
+        <strong className="whitespace-nowrap font-black text-[#4F43A4] tabular-nums">{payAmountText(pay, purchase.amount)}</strong>
+      </p>
+      {rateLine && <p className="text-xs text-[#584F72] tabular-nums">{rateLine}</p>}
+      {skylinkUrl ? (
+        <a href={skylinkUrl} className={`${PRIMARY_BTN} w-full min-h-[52px] px-5 text-base`}>
+          <MethodIcon method="skylink" size={17} /> {ct('purchase.skylink_pay')}
+        </a>
+      ) : null}
+      <p className="flex items-start gap-2 text-sm text-[#584F72] leading-relaxed">
+        <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-[#6559CA]" aria-hidden="true" />
+        <span>{skylinkUrl ? ct('purchase.skylink_waiting') : ct('purchase.skylink_link_gone')}</span>
+      </p>
+    </Panel>
+  )
+
   const renderPending = () => (
     <>
       <p className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
@@ -843,6 +880,12 @@ export default function PurchasePage({
             titleRef={statusTitleRef}
           >
             <p className="text-sm text-[#41375B]">{ct('purchase.paid_description')}</p>
+            {skylink && (
+              <p className="text-xs text-[#584F72]">
+                {ct('purchase.skylink_paid_with')}
+                {skylink.reference ? ` · ${ct('purchase.skylink_reference', { reference: skylink.reference })}` : ''}
+              </p>
+            )}
             <ResourceLinks purchase={purchase} orgslug={orgslug} ct={ct} />
           </Panel>
         )
@@ -854,7 +897,9 @@ export default function PurchasePage({
             title={ct('purchase.expired_title')}
             titleRef={statusTitleRef}
           >
-            <p className="text-sm text-[#41375B] leading-relaxed">{ct('purchase.expired_description')}</p>
+            <p className="text-sm text-[#41375B] leading-relaxed">
+              {skylink ? ct('purchase.skylink_expired_description') : ct('purchase.expired_description')}
+            </p>
             {whatsappButton}
             <button type="button" onClick={newOrder} className={`${SECONDARY_BTN} w-full min-h-[48px] px-5 text-sm`}>
               <ShoppingCart size={15} aria-hidden="true" /> {ct('purchase.new_order')}
@@ -949,7 +994,8 @@ export default function PurchasePage({
           </header>
 
           <div className="space-y-4">
-            {status === 'pending' ? renderPending() : renderClosed()}
+            {testNotice}
+            {status === 'pending' ? (skylink ? renderSkylinkPending() : renderPending()) : renderClosed()}
 
             <ProductsCard purchase={purchase} pay={pay} ct={ct} sc={sc} />
 

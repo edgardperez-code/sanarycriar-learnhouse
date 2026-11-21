@@ -40,6 +40,8 @@ export interface QuoteMethod {
   rate_date: string | null
   rate_source: 'bcv' | 'manual' | string | null
   error: 'FX_UNAVAILABLE' | string | null
+  /** Skylink in a test mode. */
+  test?: boolean
 }
 
 export interface CartQuote {
@@ -133,6 +135,21 @@ export interface Purchase {
   whatsapp_url: string | null
   reject_reason: string | null
   can_cancel: boolean
+  /** Only for method "skylink": paid at Skylink Pay's page, confirmed by Skylink. */
+  skylink?: PurchaseSkylink
+}
+
+export interface PurchaseSkylink {
+  /** Where to pay; null once the link is no longer alive (or it is not pending). */
+  payment_url: string | null
+  link_expires_at: string | null
+  /** Skylink in a test mode (simulator or the Bs. 20 test). */
+  test: boolean
+  waiting: boolean
+  bank: string | null
+  reference: string | null
+  /** Skylink reported a payment that does not match the order. */
+  mismatch: boolean
 }
 
 /** A failed call, with the HTTP status (404 = not this buyer's order). */

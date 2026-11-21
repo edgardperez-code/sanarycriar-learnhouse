@@ -77,6 +77,8 @@ export function methodDescription(method: ManualMethod, ct: CartTranslate): stri
       return ct('method.zelle_description')
     case 'binance':
       return ct('method.binance_description')
+    case 'skylink':
+      return ct('method.skylink_description')
     default:
       return ct('method.pago_movil_description')
   }
@@ -91,6 +93,8 @@ export function methodInSentence(method: ManualMethod, ct: CartTranslate): strin
       return ct('method.list_zelle')
     case 'binance':
       return ct('method.list_binance')
+    case 'skylink':
+      return ct('method.list_skylink')
     default:
       return ct('method.list_pago_movil')
   }
@@ -107,6 +111,8 @@ export function confirmHint(method: ManualMethod | null, ct: CartTranslate): str
       return ct('confirm.hint_zelle')
     case 'binance':
       return ct('confirm.hint_binance')
+    case 'skylink':
+      return ct('confirm.hint_skylink')
     default:
       return ct('confirm.hint')
   }

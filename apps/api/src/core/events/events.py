@@ -120,6 +120,10 @@ def startup_app(app: FastAPI) -> Callable:
         # the provider (lost webhooks, closed tabs). Never raises.
         from src.services.payments.reconcile import start_scheduler as start_payments_reconcile
         start_payments_reconcile()
+        # Sanar y Criar: Skylink Pay (Pago Móvil): config notice in the log and
+        # the 90-second sweep of purchases waiting for Skylink. Never raises.
+        from src.services.payments.skylink_purchases import start_sweep as start_skylink_sweep
+        start_skylink_sweep()
 
         # Start Enterprise Edition Startup tasks if available
         run_ee_startup(app)
@@ -163,6 +167,8 @@ def shutdown_app(app: FastAPI) -> Callable:
         # Sanar y Criar: stop the payments reconciliation tick.
         from src.services.payments.reconcile import stop_scheduler as stop_payments_reconcile
         await stop_payments_reconcile()
+        from src.services.payments.skylink_purchases import stop_sweep as stop_skylink_sweep
+        await stop_skylink_sweep()
         # Sanar y Criar: and the newsletter column retry, if it is still running.
         from src.services.newsletter.schema import stop_retry as stop_newsletter_schema_retry
         await stop_newsletter_schema_retry()

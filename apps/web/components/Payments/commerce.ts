@@ -60,6 +60,8 @@ export function providerLabel(provider: string | null | undefined, sc: ScTransla
     // Sanar y Criar: "manual" is Pago Móvil confirmed by hand (cart orders).
     case 'manual':
       return sc('providers.pago_movil')
+    case 'skylink':
+      return sc('methods.skylink')
     case 'custom':
       return sc('providers.manual')
     case '':
@@ -69,10 +71,11 @@ export function providerLabel(provider: string | null | undefined, sc: ScTransla
   }
 }
 
-// Sanar y Criar: the manual methods of the cart, in display order (the API's
-// manual_methods.METHODS). Every one is paid by the buyer on her own and
-// confirmed by an admin in Pedidos.
-export const MANUAL_METHODS = ['pago_movil', 'transferencia', 'zelle', 'binance'] as const
+// Sanar y Criar: the methods of the cart, in display order (the API's
+// manual_methods.PURCHASE_METHODS). "skylink" is Pago Móvil paid at Skylink
+// Pay's page and confirmed by Skylink itself; the others are paid by the
+// buyer on her own and confirmed by an admin in Pedidos.
+export const MANUAL_METHODS = ['skylink', 'pago_movil', 'transferencia', 'zelle', 'binance'] as const
 export type ManualMethod = (typeof MANUAL_METHODS)[number]
 /** What each one is paid in: bolívares at the day's rate, dollars, or USDT (1 USDT = 1 US$). */
 export type PayCurrency = 'VES' | 'USD' | 'USDT'
@@ -97,7 +100,8 @@ export function methodLabel(method: string | null | undefined, sc: ScTranslate):
  * else the provider (PayPal…).
  */
 export function paymentLabel(provider: string | null | undefined, method: string | null | undefined, sc: ScTranslate): string {
-  if ((provider ?? '').toLowerCase() === 'manual') return methodLabel(method, sc) || providerLabel(provider, sc)
+  const p = (provider ?? '').toLowerCase()
+  if (p === 'manual' || p === 'skylink') return methodLabel(method, sc) || providerLabel(provider, sc)
   return providerLabel(provider, sc)
 }
 

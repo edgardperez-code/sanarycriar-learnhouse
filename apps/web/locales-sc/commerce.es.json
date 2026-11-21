@@ -26,7 +26,8 @@
       "pago_movil": "Pago Móvil",
       "transferencia": "Transferencia bancaria",
       "zelle": "Zelle",
-      "binance": "Binance"
+      "binance": "Binance",
+      "skylink": "Pago Móvil (Skylink)"
     },
     "status": {
       "active": "Activo",

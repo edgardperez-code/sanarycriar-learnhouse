@@ -24,14 +24,15 @@ export async function getCartQuote(orgId: number, offerUuids: string[], access_t
 
 /**
  * Creates the order (HTTP 201 with the Purchase), paid with one of the manual
- * methods: "pago_movil" | "transferencia" | "zelle" | "binance".
+ * methods: "pago_movil" | "transferencia" | "zelle" | "binance", or with
+ * "skylink" (the Purchase then carries skylink.payment_url, where she pays).
  */
 export async function checkoutCart(orgId: number, offerUuids: string[], method: string, access_token: string) {
   const result = await secureFetch(
     `${paymentsBase(orgId)}/cart/checkout`,
     RequestBodyWithAuthHeader(
       'POST',
-      { offer_uuids: offerUuids, provider: 'manual', method },
+      { offer_uuids: offerUuids, provider: method === 'skylink' ? 'skylink' : 'manual', method },
       null,
       access_token
     )
@@ -52,6 +53,15 @@ export async function getMyPurchases(orgId: number, access_token: string) {
 export async function getPurchase(orgId: number, purchaseUuid: string, access_token: string) {
   const result = await secureFetch(
     `${paymentsBase(orgId)}/purchases/${encodeURIComponent(purchaseUuid)}`,
+    RequestBodyWithAuthHeader('GET', null, null, access_token)
+  );
+  return getResponseMetadata(result);
+}
+
+/** Back from Skylink Pay with ?token_ws: {purchase_uuid} of that payment (hers only; 404 otherwise). */
+export async function getSkylinkReturn(orgId: number, skylinkToken: string, access_token: string) {
+  const result = await secureFetch(
+    `${paymentsBase(orgId)}/purchases/skylink/${encodeURIComponent(skylinkToken)}`,
     RequestBodyWithAuthHeader('GET', null, null, access_token)
   );
   return getResponseMetadata(result);
