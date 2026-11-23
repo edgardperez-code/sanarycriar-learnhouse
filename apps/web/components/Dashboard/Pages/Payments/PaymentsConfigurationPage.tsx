@@ -6,7 +6,8 @@
 // the settings they all share (ManualSettingsCard), then one card per method
 // in display order: Pago Móvil (PagoMovilCard), bank transfer, Zelle and
 // Binance (ManualMethodCard). The stored PayPal secret is never shown or sent
-// back to the browser.
+// back to the browser. Sanar y Criar: next to PayPal, «Pago Móvil automático
+// (Skylink)» (SkylinkCard), confirmed by the gateway itself.
 import React, { useMemo, useState } from 'react';
 import { useOrg } from '@components/Contexts/OrgContext';
 import { useLHSession } from '@components/Contexts/LHSessionContext';
@@ -42,6 +43,7 @@ import { useOrdersT } from '../Orders/useOrdersT';
 import ManualMethodCard from './ManualMethodCard';
 import ManualSettingsCard from './ManualSettingsCard';
 import PagoMovilCard from './PagoMovilCard';
+import SkylinkCard from './SkylinkCard';
 
 const PAYPAL_DEVELOPER_URL = 'https://developer.paypal.com/dashboard/applications';
 
@@ -105,6 +107,7 @@ const PaymentsConfigurationPage: React.FC = () => {
 
       <div className="space-y-3">
         <PaypalCard config={paypalConfig} orgId={org.id} accessToken={access_token} sc={sc} />
+        <SkylinkCard />
       </div>
 
       <section aria-labelledby="manual-payments-title" className="mt-8 space-y-3">

@@ -87,16 +87,24 @@ def is_skylink(purchase: Optional[PaymentsPurchase]) -> bool:
 # ------------------------------------------------------------ availability
 
 
-def offered_to(is_admin: bool) -> bool:
-    """The cart offers Skylink: on, not closed, and a real-money test only to admins."""
-    if skylink.blocked():
+def panel_enabled(cfg) -> bool:
+    """Its switch in Pagos › Configuración (``provider_config["skylink"]`` of
+    the org's manual config row). Off until an admin turns it on."""
+    stored = (getattr(cfg, "provider_config", None) or {}).get("skylink")
+    return isinstance(stored, dict) and stored.get("enabled") is True
+
+
+def offered_to(is_admin: bool, cfg) -> bool:
+    """The cart offers Skylink: switched on in the panel, configured in the
+    server (not closed), and a real-money test only to admins."""
+    if not panel_enabled(cfg) or skylink.blocked():
         return False
     return skylink.environment() != "prueba" or is_admin
 
 
-async def quote_entry(amount_usd: Decimal, is_admin: bool) -> Optional[dict]:
+async def quote_entry(amount_usd: Decimal, is_admin: bool, cfg) -> Optional[dict]:
     """The cart quote's ``methods`` entry, or None when not offered."""
-    if not offered_to(is_admin):
+    if not offered_to(is_admin, cfg):
         return None
     rate = await skylink.bcv_rate()
     entry = {"method": METHOD, "currency": "VES", "rate": rate, "rate_date": None, "rate_source": "skylink",
@@ -134,6 +142,93 @@ def plan(amount_usd: Decimal, rate: float) -> dict:
         "minutes": minutes,
         "expires_in": timedelta(minutes=minutes) + EXPIRY_MARGIN,
     }
+
+
+# ------------------------------------------------- panel (Pagos › Configuración)
+
+SWITCH_UNREADY = "Para activarlo, primero hay que configurar Skylink en el servidor (Railway): falta {missing}."
+SWITCH_BLOCKED = (
+    "Skylink está en modo de prueba y en el sitio público ese modo está cerrado. "
+    "Para la prueba de Bs. 20 falta SKYLINK_PERMITIR_PRUEBAS=1 en Railway."
+)
+
+
+def _notify_url(request: Optional[Request]) -> str:
+    from src.services.payments.common import platform_base_url
+
+    if skylink._is_development():
+        base = _api_base(request)  # the API has its own port in development
+    else:
+        base = platform_base_url(request)  # the platform serves /api on its own domain
+    return f"{base}/api/v1/payments/skylink/aviso"
+
+
+def settings_state(cfg, request: Optional[Request]) -> dict:
+    """What the card shows: the switch, whether the server is ready (variable
+    names only, never values), the mode and the two URLs for Skylink's panel."""
+    from src.services.payments.common import platform_base_url
+
+    environment = skylink.environment()
+    missing = [] if skylink.mode() != "apagado" else ["SKYLINK_MODO"]
+    missing += [m.split(" ")[0] for m in skylink.problems() if not m.startswith("SKYLINK_MODO")]
+    test_cents = skylink.test_amount_cents()
+    enabled = panel_enabled(cfg)
+    return {
+        "enabled": enabled,
+        # The server side is complete and open: the switch can be turned on.
+        "ready": not skylink.blocked(),
+        "environment": environment,
+        "missing": missing,
+        "test_amount_ves": test_cents / 100 if test_cents is not None and environment == "prueba" else None,
+        "admins_only": environment == "prueba",
+        # What buyers see right now.
+        "offered": enabled and not skylink.blocked(),
+        "return_url": f"{platform_base_url(request)}/store/pago/resultado",
+        "notify_url": _notify_url(request),
+    }
+
+
+async def get_settings(db_session: AsyncSession, request: Optional[Request], org_id: int) -> dict:
+    from src.services.payments.purchases import manual_config
+
+    return settings_state(await manual_config(db_session, org_id), request)
+
+
+async def update_settings(db_session: AsyncSession, request: Optional[Request], org_id: int,
+                          enabled) -> dict:
+    """Turn the switch on or off. Turning it on needs the server configured
+    (and, for a real-money test on the public site, opened on purpose)."""
+    from sqlalchemy.exc import IntegrityError
+
+    from src.db.payments.payments import PaymentsConfig
+    from src.services.payments.purchases import PROVIDER_ID, manual_config, purchase_error
+
+    if not isinstance(enabled, bool):
+        raise _error(400, "INVALID_FIELD", "Indica si Skylink está activo.", field="enabled")
+    if enabled and skylink.blocked():
+        state = settings_state(None, request)
+        if state["missing"]:
+            raise _error(400, "SKYLINK_NOT_CONFIGURED",
+                         SWITCH_UNREADY.format(missing=", ".join(state["missing"])), missing=state["missing"])
+        raise _error(400, "SKYLINK_BLOCKED", SWITCH_BLOCKED)
+    cfg = await manual_config(db_session, org_id, for_update=True)
+    if cfg is None:
+        cfg = PaymentsConfig(org_id=org_id, provider=PROVIDER_ID, enabled=False, active=False, provider_config={})
+    was = panel_enabled(cfg)
+    stored = dict(cfg.provider_config or {})
+    stored["skylink"] = {"enabled": enabled}
+    cfg.provider_config = stored
+    cfg.update_date = utcnow()
+    db_session.add(cfg)
+    try:
+        await db_session.commit()
+    except IntegrityError:
+        await db_session.rollback()
+        raise purchase_error("CONFLICT")
+    await db_session.refresh(cfg)
+    if was != enabled:
+        logger.info("Skylink of org %s switched %s in the panel", org_id, "on" if enabled else "off")
+    return settings_state(cfg, request)
 
 
 # ------------------------------------------------------------ the charge

@@ -852,9 +852,10 @@ async def cart_quote(db_session: AsyncSession, request: Optional[Request], org_i
         items.append(item)
 
     paypal_cfg = await get_active_config(db_session, org_id, "paypal")
-    pago_movil, methods = await _methods_quote(db_session, await manual_config(db_session, org_id), total)
+    cfg = await manual_config(db_session, org_id)
+    pago_movil, methods = await _methods_quote(db_session, cfg, total)
     # Sanar y Criar: Pago Móvil verified by Skylink Pay, first when it is on.
-    skylink_entry = await skylink_purchases.quote_entry(total, is_admin)
+    skylink_entry = await skylink_purchases.quote_entry(total, is_admin, cfg)
     if skylink_entry is not None:
         methods.insert(0, skylink_entry)
     return {
@@ -891,7 +892,7 @@ async def cart_checkout(db_session: AsyncSession, request: Optional[Request], or
     cfg = await manual_config(db_session, org_id)
     is_admin = await _is_org_admin(db_session, user, org_id)
     if by_skylink:
-        if not skylink_purchases.offered_to(is_admin):
+        if not skylink_purchases.offered_to(is_admin, cfg):
             raise purchase_error("METHOD_UNAVAILABLE", message=skylink_purchases.UNAVAILABLE_MESSAGE)
     elif not mm.method_ready(cfg, method):
         raise purchase_error("METHOD_UNAVAILABLE", message=mm.unavailable_message(method))

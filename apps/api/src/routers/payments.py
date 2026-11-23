@@ -655,6 +655,31 @@ async def api_update_manual_settings(
     return await purchases_service.update_manual_settings(db_session, org_id, body)
 
 
+@router.get("/{org_id}/skylink/settings", summary="Skylink Pay switch and server status (admin)")
+async def api_get_skylink_settings(
+    request: Request,
+    org_id: int,
+    _admin=Depends(require_payments_admin),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    from src.services.payments import skylink_purchases
+
+    return await skylink_purchases.get_settings(db_session, request, org_id)
+
+
+@router.put("/{org_id}/skylink/settings", summary="Turn Skylink Pay on or off (admin)")
+async def api_update_skylink_settings(
+    request: Request,
+    org_id: int,
+    body: dict,
+    _admin=Depends(require_payments_admin),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    from src.services.payments import skylink_purchases
+
+    return await skylink_purchases.update_settings(db_session, request, org_id, (body or {}).get("enabled"))
+
+
 @router.get("/{org_id}/manual/methods", summary="Bank transfer, Zelle and Binance settings (admin)")
 async def api_get_manual_methods(
     org_id: int,

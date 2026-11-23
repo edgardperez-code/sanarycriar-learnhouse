@@ -8,6 +8,7 @@ buyOrder and the frozen céntimos match.
 """
 
 import hashlib
+from types import SimpleNamespace
 import hmac
 import json
 from unittest.mock import patch
@@ -49,6 +50,18 @@ def skylink_env(monkeypatch):
         skylink._rate_cache = None
         skylink_purchases._last_refresh.clear()
         yield monkeypatch
+
+
+@pytest.fixture
+async def panel_on(db, org):
+    """Skylink switched on in Pagos › Configuración (what the admin card saves)."""
+    from src.db.payments.payments import PaymentsConfig
+
+    cfg = PaymentsConfig(org_id=org.id, provider="manual", enabled=False, active=False,
+                         provider_config={"skylink": {"enabled": True}})
+    db.add(cfg)
+    await db.commit()
+    return cfg
 
 
 async def _skylink_checkout(client, current, user, uuids):
@@ -123,6 +136,7 @@ class TestClient:
         assert "tok_123456" in texts and "SYC-ABCDEF" in texts
 
 
+@pytest.mark.usefixtures("panel_on")
 class TestQuote:
     async def test_offered_with_the_frozen_bolivares(self, client, current, regular_user, offer):
         quote = await _quote(client, current, regular_user, [offer["offer_uuid"]])
@@ -161,12 +175,14 @@ class TestQuote:
         skylink_env.setenv("SKYLINK_CODIGO_COMERCIO", "C1")
         skylink_env.setenv("SKYLINK_API_KEY", "secret")
         skylink_env.setenv("SKYLINK_MONTO_PRUEBA_VES", "20")
-        assert not skylink_purchases.offered_to(False)
-        assert skylink_purchases.offered_to(True)
+        cfg = SimpleNamespace(provider_config={"skylink": {"enabled": True}})
+        assert not skylink_purchases.offered_to(False, cfg)
+        assert skylink_purchases.offered_to(True, cfg)
         response = await _skylink_checkout(client, current, regular_user, [offer["offer_uuid"]])
         assert response.status_code == 400
 
 
+@pytest.mark.usefixtures("panel_on")
 class TestFlow:
     async def test_approved_grants_access_once(self, client, current, db, regular_user, offer, course,
                                                sent_emails):
@@ -292,6 +308,7 @@ class TestFlow:
         assert (await _access(client, current, regular_user, course))["has_access"] is True
 
 
+@pytest.mark.usefixtures("panel_on")
 class TestReviewFixes:
     async def test_admin_cannot_reject_a_pending_skylink_purchase(self, client, current, db, regular_user,
                                                                   admin_user, offer, course):
@@ -338,6 +355,61 @@ class TestReviewFixes:
         assert closed["payment"] is None and closed["whatsapp_url"] is None
 
 
+class TestPanelSwitch:
+    async def test_off_until_the_admin_turns_it_on(self, client, current, regular_user, admin_user, offer):
+        quote = await _quote(client, current, regular_user, [offer["offer_uuid"]])
+        assert all(m["method"] != "skylink" for m in quote["methods"])
+        assert (await _skylink_checkout(client, current, regular_user, [offer["offer_uuid"]])).status_code == 400
+
+        current.set(admin_user)
+        state = (await client.get(f"{BASE}/skylink/settings")).json()
+        assert state["enabled"] is False and state["ready"] is True and state["offered"] is False
+        assert state["return_url"].endswith("/store/pago/resultado")
+        assert state["notify_url"].endswith("/api/v1/payments/skylink/aviso")
+        on = await client.put(f"{BASE}/skylink/settings", json={"enabled": True})
+        assert on.status_code == 200 and on.json()["offered"] is True
+
+        quote = await _quote(client, current, regular_user, [offer["offer_uuid"]])
+        assert quote["methods"][0]["method"] == "skylink"
+        assert (await _skylink_checkout(client, current, regular_user, [offer["offer_uuid"]])).status_code == 201
+
+        current.set(admin_user)
+        off = await client.put(f"{BASE}/skylink/settings", json={"enabled": False})
+        assert off.json()["enabled"] is False
+        quote = await _quote(client, current, regular_user, [offer["offer_uuid"]])
+        assert all(m["method"] != "skylink" for m in quote["methods"])
+
+    async def test_cannot_turn_on_without_the_server_config(self, client, current, admin_user, offer,
+                                                            skylink_env):
+        skylink_env.setenv("SKYLINK_MODO", "real")
+        current.set(admin_user)
+        state = (await client.get(f"{BASE}/skylink/settings")).json()
+        assert state["ready"] is False
+        assert state["missing"] == ["SKYLINK_CODIGO_COMERCIO", "SKYLINK_API_KEY"]
+        refused = await client.put(f"{BASE}/skylink/settings", json={"enabled": True})
+        assert refused.status_code == 400
+        assert refused.json()["detail"]["code"] == "SKYLINK_NOT_CONFIGURED"
+        assert "secret" not in refused.text
+        skylink_env.setenv("SKYLINK_CODIGO_COMERCIO", "C1")
+        skylink_env.setenv("SKYLINK_API_KEY", "secret")
+        state = (await client.get(f"{BASE}/skylink/settings")).json()
+        assert state["ready"] is True and state["environment"] == "produccion"
+        assert "secret" not in json.dumps(state) and "C1" not in json.dumps(state)
+
+    async def test_switch_survives_saving_pago_movil(self, client, current, admin_user, offer):
+        current.set(admin_user)
+        await client.put(f"{BASE}/skylink/settings", json={"enabled": True})
+        saved = await client.put(f"{BASE}/manual/settings", json={"whatsapp": "584128824634"})
+        assert saved.status_code == 200, saved.text
+        assert (await client.get(f"{BASE}/skylink/settings")).json()["enabled"] is True
+
+    async def test_only_admins(self, client, current, regular_user):
+        current.set(regular_user)
+        assert (await client.get(f"{BASE}/skylink/settings")).status_code in (401, 403)
+        assert (await client.put(f"{BASE}/skylink/settings", json={"enabled": True})).status_code in (401, 403)
+
+
+@pytest.mark.usefixtures("panel_on")
 class TestRealNotice:
     """Real mode against a fake Skylink (httpx transport)."""
 

@@ -91,3 +91,13 @@ export async function voidPurchase(orgId: number, purchaseUuid: string, body: Vo
   const payload: VoidBody = { reason: (body?.reason ?? '').trim() };
   return call(orgId, purchasePath(purchaseUuid, '/void'), 'POST', payload, access_token);
 }
+
+/** Skylink Pay (Pago Móvil automático): its switch, whether the server is configured, and the URLs for Skylink's panel. */
+export async function getSkylinkSettings(orgId: number, access_token: string) {
+  return call(orgId, 'skylink/settings', 'GET', null, access_token);
+}
+
+/** Turn Skylink on or off. Turning it on answers 400 SKYLINK_NOT_CONFIGURED / SKYLINK_BLOCKED when the server is not ready. */
+export async function updateSkylinkSettings(orgId: number, enabled: boolean, access_token: string) {
+  return call(orgId, 'skylink/settings', 'PUT', { enabled }, access_token);
+}

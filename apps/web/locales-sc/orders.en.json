@@ -373,6 +373,23 @@
       "usdt_address": "Check the USDT address.",
       "address_network": "Check the USDT address: it doesn't match the {{network}} network.",
       "network_required": "Choose the network of the USDT address."
+    },
+    "skylink": {
+      "title": "Automatic Pago Móvil (Skylink)",
+      "tagline": "Charge in bolívares by Pago Móvil or immediate debit. Skylink confirms the payment and access arrives on its own, no receipts to check.",
+      "toggle_label": "Accept Skylink",
+      "toggled_on": "Automatic Pago Móvil turned on.",
+      "toggled_off": "Automatic Pago Móvil turned off.",
+      "server_missing": "Still to set up in the server (Railway): {{fields}}.",
+      "test_closed": "Skylink is in test mode, and that mode is closed on the public site.",
+      "test_mode": "Test mode: each order charges a real Bs. {{amount}} and only admins see it.",
+      "simulator": "Local simulator: no money moves.",
+      "urls_intro": "Copy these two addresses into the Skylink Pay panel (Settings › API developers):",
+      "return_url": "Return URL",
+      "notify_url": "Notifications URL",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "keys_note": "The merchant code and the API key are kept in the server, not here, because the API key is secret."
     }
   }
 }

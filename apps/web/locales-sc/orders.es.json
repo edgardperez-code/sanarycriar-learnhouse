@@ -373,6 +373,23 @@
       "usdt_address": "Revisa la dirección USDT.",
       "address_network": "Revisa la dirección USDT: no corresponde a la red {{network}}.",
       "network_required": "Elige la red de la dirección USDT."
+    },
+    "skylink": {
+      "title": "Pago Móvil automático (Skylink)",
+      "tagline": "Cobra en bolívares por Pago Móvil o débito inmediato. Skylink confirma el pago y el acceso llega solo, sin revisar comprobantes.",
+      "toggle_label": "Aceptar Skylink",
+      "toggled_on": "Pago Móvil automático activado.",
+      "toggled_off": "Pago Móvil automático desactivado.",
+      "server_missing": "Falta configurar en el servidor (Railway): {{fields}}.",
+      "test_closed": "Skylink está en modo de prueba y en el sitio público ese modo está cerrado.",
+      "test_mode": "Modo de prueba: cada pedido cobra Bs. {{amount}} de verdad y solo lo ven las administradoras.",
+      "simulator": "Simulador local: no mueve dinero.",
+      "urls_intro": "Copia estas dos direcciones en el panel de Skylink Pay (Configuración › Desarrolladores API):",
+      "return_url": "URL de retorno",
+      "notify_url": "URL de notificaciones",
+      "copy": "Copiar",
+      "copied": "Copiado.",
+      "keys_note": "El código de comercio y la API Key se guardan en el servidor, no aquí, porque la API Key es secreta."
     }
   }
 }
