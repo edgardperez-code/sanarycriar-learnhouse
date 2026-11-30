@@ -84,6 +84,8 @@ export default function RootLayout({
             Next.js <Script strategy="beforeInteractive"> is not truly blocking in all browsers (Safari). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/runtime-config.js" />
+        {/* Sanar y Criar: Google Tag Manager (off without NEXT_PUBLIC_SC_GTM_ID). */}
+        <script src="/sc-gtm.js" defer />
         {/* Prevent white flash on embed routes: set html+body bg before body is painted.
             Reads the optional ?bgcolor param (hex-validated) or defaults to dark. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}

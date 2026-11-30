@@ -34,6 +34,7 @@ import { useLearningT } from '@components/SanarYCriar/useLearningT'
 // Sanar y Criar: a sign-up for the gift page (?redirect=/regalo…) says so,
 // sends that path for the verification email and goes straight back there.
 import { regaloPathFrom, saveSignupMark } from '@components/SanarYCriar/regalo'
+import { pushRegistro } from '@components/SanarYCriar/registroEvent'
 import RegaloAuthBanner from '@components/SanarYCriar/RegaloAuthBanner'
 
 const validate = (values: any, t: any, customFields: SignupFieldItem[]) => {
@@ -138,6 +139,7 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
         let message = await res.json().catch(() => ({}))
         if (res.status == 200) {
           track(AnalyticsEvent.SignupSucceeded, { email_verified: message.email_verified })
+          pushRegistro(regaloPath, message.user_uuid)
           if (message.email_verified === false) rememberReturnPath(currentAuthRedirect())
           setMessage(message)
           // Sanar y Criar: the new account is not signed in yet (the email
@@ -170,7 +172,8 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
     },
   })
 
-  useEffect(() => { }, [org])
+  // Sanar y Criar: the form may open without a page load (from /login).
+  useEffect(() => { (window as any).__scGtmLoad?.() }, [])
 
   // Honor a sanitized ?next / ?redirect destination through the
   // cross-domain /redirect_from_auth handoff; default to /home.
