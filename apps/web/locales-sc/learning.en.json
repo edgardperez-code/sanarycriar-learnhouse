@@ -146,7 +146,9 @@
         "signup": "Create your free account to read your gift ebook.",
         "login_result": "Log in to see your result and read your gift ebook.",
         "login": "Log in to read your gift ebook."
-      }
+      },
+      "consent": "I agree that Sanar y Criar shares my name and email with Meta (Facebook and Instagram) to measure and improve its ads. Optional: you get your guide either way.",
+      "consent_link": "See privacy"
     }
   }
 }

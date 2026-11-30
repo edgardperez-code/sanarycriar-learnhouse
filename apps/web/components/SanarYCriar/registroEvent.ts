@@ -6,6 +6,17 @@ import { parseRegaloParams, regaloPathFrom } from './regalo'
 
 export const REGISTRO_EVENT = 'registro_completado'
 
+/** Version of the sign-up consent wording (sc_learning.regalo.consent): change it with the text. */
+export const REGISTRO_CONSENT_VERSION = '2026-11-30'
+
+/** The consent box is only asked on sign-ups for the free guide (never from the test). */
+export function asksConsent(regaloPath: string | null | undefined): boolean {
+  const path = regaloPathFrom(regaloPath)
+  if (!path) return false
+  const params = parseRegaloParams(path.slice(path.indexOf('?')))
+  return !params.resultado && params.origen !== 'test'
+}
+
 export function registroEvent(regaloPath: string | null | undefined, userUuid: unknown) {
   const path = regaloPathFrom(regaloPath)
   const params = path ? parseRegaloParams(path.slice(path.indexOf('?'))) : null

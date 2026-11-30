@@ -124,6 +124,9 @@ def startup_app(app: FastAPI) -> Callable:
         # the 90-second sweep of purchases waiting for Skylink. Never raises.
         from src.services.payments.skylink_purchases import start_sweep as start_skylink_sweep
         start_skylink_sweep()
+        # Sanar y Criar: consented sign-ups copied to the marketing sheet. Never raises.
+        from src.services.sc_signup_export import start as start_signup_export
+        start_signup_export()
 
         # Start Enterprise Edition Startup tasks if available
         run_ee_startup(app)
@@ -169,6 +172,8 @@ def shutdown_app(app: FastAPI) -> Callable:
         await stop_payments_reconcile()
         from src.services.payments.skylink_purchases import stop_sweep as stop_skylink_sweep
         await stop_skylink_sweep()
+        from src.services.sc_signup_export import stop as stop_signup_export
+        await stop_signup_export()
         # Sanar y Criar: and the newsletter column retry, if it is still running.
         from src.services.newsletter.schema import stop_retry as stop_newsletter_schema_retry
         await stop_newsletter_schema_retry()

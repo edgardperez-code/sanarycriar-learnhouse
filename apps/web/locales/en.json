@@ -7263,7 +7263,9 @@
         "signup": "Create your free account to read your gift ebook.",
         "login_result": "Log in to see your result and read your gift ebook.",
         "login": "Log in to read your gift ebook."
-      }
+      },
+      "consent": "I agree that Sanar y Criar shares my name and email with Meta (Facebook and Instagram) to measure and improve its ads. Optional: you get your guide either way.",
+      "consent_link": "See privacy"
     }
   },
   "sc_fixes": {
@@ -8279,10 +8281,10 @@
       "section_rules": "Time limit and rate",
       "section_notices": "Notices for you",
       "whatsapp_label": "WhatsApp for receipts",
-      "whatsapp_hint": "With the country code, for example 58 424 8824634. Every method uses it: the receipts arrive there.",
+      "whatsapp_hint": "With the country code, for example 58 412 8824634. Every method uses it: the receipts arrive there.",
       "whatsapp_preview": "Buyers will see it as: {{number}}",
       "whatsapp_country": "The country code is missing (58 for Venezuela)",
-      "whatsapp_error": "Write the WhatsApp number with the country code, for example 58 424 8824634.",
+      "whatsapp_error": "Write the WhatsApp number with the country code, for example 58 412 8824634.",
       "window_label": "Time to pay",
       "window_unit_one": "hour",
       "window_unit_other": "hours",

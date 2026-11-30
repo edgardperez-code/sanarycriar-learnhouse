@@ -34,8 +34,9 @@ import { useLearningT } from '@components/SanarYCriar/useLearningT'
 // Sanar y Criar: a sign-up for the gift page (?redirect=/regalo…) says so,
 // sends that path for the verification email and goes straight back there.
 import { regaloPathFrom, saveSignupMark } from '@components/SanarYCriar/regalo'
-import { pushRegistro } from '@components/SanarYCriar/registroEvent'
+import { REGISTRO_CONSENT_VERSION, asksConsent, pushRegistro } from '@components/SanarYCriar/registroEvent'
 import RegaloAuthBanner from '@components/SanarYCriar/RegaloAuthBanner'
+import { getScSiteUrl } from '@components/Objects/Menus/scBrand'
 
 const validate = (values: any, t: any, customFields: SignupFieldItem[]) => {
   const errors: any = {}
@@ -90,6 +91,9 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
   const router = useRouter()
   // Sanar y Criar: the canonical /regalo path of ?redirect, or null.
   const regaloPath = regaloPathFrom(useAuthRedirect())
+  // Sanar y Criar: optional, never ticked beforehand.
+  const withConsent = asksConsent(regaloPath)
+  const [consent, setConsent] = React.useState(false)
   const [error, setError] = React.useState('')
   const [message, setMessage] = React.useState<{ email_verified: boolean } | null>(null)
   const [resendState, setResendState] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
@@ -133,7 +137,11 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
       track(AnalyticsEvent.SignupSubmitted, { invite_code_present: false })
       try {
         // Sanar y Criar: the first name goes trimmed (validate requires one).
-        const body = { ...values, first_name: values.first_name.trim() }
+        const body = {
+          ...values,
+          first_name: values.first_name.trim(),
+          ...(withConsent && consent ? { marketing_consent: REGISTRO_CONSENT_VERSION } : {}),
+        }
         // Sanar y Criar: the verification email of a /regalo sign-up links back there.
         let res = await signup(regaloPath ? { ...body, return_path: regaloPath } : body)
         let message = await res.json().catch(() => ({}))
@@ -375,6 +383,23 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
           {/* Sanar y Criar: the «Nombre de usuario» and «Biografía» fields were here. */}
 
           <CustomSignupFields fields={customFields} formik={formik} />
+
+          {withConsent && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2.5 text-[13px] leading-relaxed text-black/70">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#7D75E2]"
+              />
+              <span>
+                {lt('regalo.consent')}{' '}
+                <a href={getScSiteUrl('/privacidad')} target="_blank" rel="noopener" className="underline underline-offset-2">
+                  {lt('regalo.consent_link')}
+                </a>
+              </span>
+            </label>
+          )}
 
           <TurnstileWidget
             ref={turnstileRef}

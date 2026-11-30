@@ -278,7 +278,7 @@ class TestManualSettings:
             "bank_code": ("12", "El código del banco tiene 4 dígitos, por ejemplo 0134."),
             "phone": ("123", "Escribe el teléfono del Pago Móvil, por ejemplo 0424-1234567."),
             "id_document": ("123", "Escribe la cédula o el RIF, por ejemplo V-12345678 o J-412345678."),
-            "whatsapp": ("12", "Escribe el WhatsApp con código de país, por ejemplo 58 424 8824634."),
+            "whatsapp": ("12", "Escribe el WhatsApp con código de país, por ejemplo 58 412 8824634."),
             "payment_window_hours": (0, "El plazo debe estar entre 1 y 168 horas."),
             "fx_manual_rate": ("x", "Escribe la tasa en Bs. por dólar, por ejemplo 887,30."),
             "notify_email": ("x", "Escribe un correo válido."),

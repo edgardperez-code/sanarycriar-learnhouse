@@ -379,6 +379,14 @@ async def create_user(
         },
     )
 
+    # Sanar y Criar: she ticked the marketing box of the sign-up form.
+    if user_object.marketing_consent:
+        from src.services.sc_signup_export import record_consent
+
+        await record_consent(db_session, user_id=user_read.id, org_id=org_id,
+                             consent=user_object.marketing_consent, return_path=user_object.return_path)
+        await db_session.refresh(user)
+
     # Send verification email for non-OAuth users, account creation email for OAuth users
     if is_oauth:
         org_config_stmt = select(OrganizationConfig).where(OrganizationConfig.org_id == org_id)

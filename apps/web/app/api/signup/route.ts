@@ -34,6 +34,8 @@ interface SignupBody {
   inviteCode?: string
   /** Sanar y Criar: page the verification email returns to (the backend validates it). */
   return_path?: unknown
+  /** Sanar y Criar: version of the consent wording, only when she ticked the box. */
+  marketing_consent?: unknown
 }
 
 export async function POST(request: NextRequest) {
@@ -57,6 +59,7 @@ export async function POST(request: NextRequest) {
     bio,
     custom_fields,
     return_path,
+    marketing_consent,
   } = body
 
   // Sanar y Criar: a missing username is not an error any more (see backendBody).
@@ -125,6 +128,7 @@ export async function POST(request: NextRequest) {
     // (/regalo…). Only a string goes through: the backend drops an invalid
     // path silently, but a non-string would fail the whole sign-up (422).
     ...(typeof return_path === 'string' && return_path ? { return_path } : {}),
+    ...(typeof marketing_consent === 'string' && marketing_consent ? { marketing_consent } : {}),
   }
 
   // org_id is interpolated into the backend path, so it must be a plain id.

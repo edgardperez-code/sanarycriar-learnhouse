@@ -323,7 +323,7 @@ describe('links', () => {
   test('«Agenda tu cita online» opens WhatsApp with the message', () => {
     const url = citaWhatsappUrl()
     expect(url).toBe(
-      'https://wa.me/584248824634?text=Hola%2C%20Hilda.%20Hice%20el%20test%20de%20crianza%20y%20quisiera%20agendar%20una%20cita%20online.'
+      'https://wa.me/584128824634?text=Hola%2C%20Hilda.%20Hice%20el%20test%20de%20crianza%20y%20quisiera%20agendar%20una%20cita%20online.'
     )
     expect(new URL(url).searchParams.get('text')).toBe(CITA_WHATSAPP_MESSAGE)
     expect(CITA_WHATSAPP_MESSAGE).toBe('Hola, Hilda. Hice el test de crianza y quisiera agendar una cita online.')

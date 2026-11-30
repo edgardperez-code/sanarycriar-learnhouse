@@ -56,7 +56,7 @@ FIELD_MESSAGES = {
     "phone": "Escribe el teléfono del Pago Móvil, por ejemplo 0424-1234567.",
     "id_document": "Escribe la cédula o el RIF, por ejemplo V-12345678 o J-412345678.",
     "holder_name": "El nombre del titular admite hasta 80 caracteres.",
-    "whatsapp": "Escribe el WhatsApp con código de país, por ejemplo 58 424 8824634.",
+    "whatsapp": "Escribe el WhatsApp con código de país, por ejemplo 58 412 8824634.",
     "instructions": "Las instrucciones admiten hasta 500 caracteres.",
     "payment_window_hours": "El plazo debe estar entre 1 y 168 horas.",
     "fx_mode": "Elige la tasa automática (BCV) o una tasa manual.",

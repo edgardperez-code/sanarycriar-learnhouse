@@ -146,7 +146,9 @@
         "signup": "Crea tu cuenta gratis para leer tu ebook de regalo.",
         "login_result": "Entra a tu cuenta para ver tu resultado y leer tu ebook de regalo.",
         "login": "Entra a tu cuenta para leer tu ebook de regalo."
-      }
+      },
+      "consent": "Acepto que Sanar y Criar comparta mi nombre y correo con Meta (Facebook e Instagram) para medir y mejorar sus anuncios. Es opcional: recibes tu guía igual.",
+      "consent_link": "Ver privacidad"
     }
   }
 }

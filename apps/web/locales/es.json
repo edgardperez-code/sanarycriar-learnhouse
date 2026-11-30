@@ -7263,7 +7263,9 @@
         "signup": "Crea tu cuenta gratis para leer tu ebook de regalo.",
         "login_result": "Entra a tu cuenta para ver tu resultado y leer tu ebook de regalo.",
         "login": "Entra a tu cuenta para leer tu ebook de regalo."
-      }
+      },
+      "consent": "Acepto que Sanar y Criar comparta mi nombre y correo con Meta (Facebook e Instagram) para medir y mejorar sus anuncios. Es opcional: recibes tu guía igual.",
+      "consent_link": "Ver privacidad"
     }
   },
   "sc_fixes": {
@@ -8279,10 +8281,10 @@
       "section_rules": "Plazo y tasa",
       "section_notices": "Avisos para ti",
       "whatsapp_label": "WhatsApp para comprobantes",
-      "whatsapp_hint": "Con el código de país, por ejemplo 58 424 8824634. Todos los métodos lo usan: ahí te llegan los comprobantes.",
+      "whatsapp_hint": "Con el código de país, por ejemplo 58 412 8824634. Todos los métodos lo usan: ahí te llegan los comprobantes.",
       "whatsapp_preview": "Así lo verá quien compra: {{number}}",
       "whatsapp_country": "Falta el código de país (58 para Venezuela)",
-      "whatsapp_error": "Escribe el WhatsApp con código de país, por ejemplo 58 424 8824634.",
+      "whatsapp_error": "Escribe el WhatsApp con código de país, por ejemplo 58 412 8824634.",
       "window_label": "Plazo para pagar",
       "window_unit_one": "hora",
       "window_unit_other": "horas",

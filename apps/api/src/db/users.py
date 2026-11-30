@@ -59,6 +59,15 @@ class UserCreate(UserBase):
     # it in Redis and drops anything unsafe (services/users/sc_return_path.py).
     # A value of another type is dropped too, so it never fails a signup.
     return_path: Optional[str] = None
+    # Sanar y Criar: version of the consent wording, only when the box of the
+    # sign-up form is ticked (services/sc_signup_export.py). Never stored on
+    # the user; a value of another type is dropped, so it never fails a signup.
+    marketing_consent: Optional[str] = None
+
+    @field_validator("marketing_consent", mode="before")
+    @classmethod
+    def _marketing_consent_text_only(cls, value):
+        return value if isinstance(value, str) and len(value) <= 32 else None
 
     _cap_profile_fields = field_validator("bio", "details", "profile")(
         _check_profile_field_size
